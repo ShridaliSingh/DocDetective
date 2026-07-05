@@ -1,8 +1,8 @@
 import os
 os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
 
-from gtts import gTTS
-import pygame
+from gtts import gTTS # type: ignore
+import pygame # type: ignore
 import io
 import threading
 

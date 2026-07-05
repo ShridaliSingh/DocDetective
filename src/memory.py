@@ -7,7 +7,7 @@ def add_feedback(fb):
 def get_feedback():
     return feedback
 
-def add_history(user_ques, response):
+def add_history(user_ques, response): #response=llm response here
     turn = {}
     turn["ques"] = user_ques
     turn["response"] = response
