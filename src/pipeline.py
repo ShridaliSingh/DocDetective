@@ -10,7 +10,7 @@ from memory import get_feedback , get_history
 
 chunks_list = []
 faiss_indices = None
-K = 4
+K = 10
 
 def process_document(doc_path_list) -> list:
     #accepts a list of file paths, returns text_chunks and faiss indices
