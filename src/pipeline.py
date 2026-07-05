@@ -61,10 +61,6 @@ def process_question(ques_str , faiss_indices , chunks_list) -> str:
     return llm_ans
 
 
-a , b= process_document([r"C:\Users\shrid\OneDrive\Documents\3-2\test.txt"])
-print(process_question("what is apple?", a, b))
-
-
 
 
 
