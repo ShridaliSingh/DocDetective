@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+
+<html>
+    <head>
+        <title>DocDetective</title>
+        <script src = "/static/script.js" defer></script>
+        <link rel = "stylesheet" href="/static/style.css">
+        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    </head>
+
+    <body>
+
+        <div id = "login-screen">
+
+            <div id = "header">
+                <h1>DocDetective</h1>
+                <h2>Interrogate your documents. Get the truth.</h2>
+            </div>
+
+            <div class = "login">
+                <p id = "login-header">Login</p>
+
+                <input type = "text" name = "source " placeholder = "Username" id = "login-username">
+                <div id = "login-password-wrapper">
+                    <input type = "password" name = "source" placeholder= "password" id = "login-password">
+                    <i class="fa-regular fa-eye" id="toggle-login-password"></i>
+                </div>
+                
+                
+                <!login button>
+                <button id ="login">Login</button>
+
+                <!sign in prompt>
+                <p id = "signin-prompt">New User?</p>
+
+                <button id = "log-signin">Sign-in</button> 
+            </div>
+
+            <div class = "signin" style = "display : none">
+                <p id = "signin-header">Sign-in</p>
+
+                <input type = "text" name = "source " placeholder = "Username" id = "signin-username">
+                <div id = "signin-password-wrapper">
+                    <input type = "password" name = "source" placeholder = "password" id = "signin-password">
+                    <i class="fa-regular fa-eye" id="toggle-signin-password"></i>
+                </div>
+                
+                <!sign-in button>
+                <button id ="signin">Sign-in</button>
+
+                <!login in prompt>
+                <p id = "login-prompt">Already have an account?</p>
+
+                <button id = "sign-login">Login</button> 
+            </div>
+        </div>
+
+        <div id = "main-screen" style = "display : none">
+            
+            <div class = "side-panel expanded">
+                <p id = "app-name">DocDetective</p>
+                <i class="fa solid fa-sidebar" id="sidebar-toggle"></i>
+
+                <!new chat button>
+                <div id = "new-chat-wrapper">
+                    <button id = "new-chat">New chat</button>
+                    <i class="fa-solid fa-pen-to-square" id="new-chat-icon"></i>
+                </div>
+                
+                <p id = "recents">Recents</p>
+                <ul id = "history-list"></ul>
+                
+                <div id = "profile-circle">
+                    <p><span id ="profile-initial"></span><span class="username-name" id="full-username"></span></p>
+                    <button id = "logout">Logout</button>
+                </div>
+            </div>
+
+            <div class = "content-panel">
+                <div class = "displayed-content">
+            
+                    <div id = "new-chat-content">
+                        <p><span id ="welcome-text"></span><span id="welcome-username"></span></p>
+                    </div> 
+
+                    <div id="chat-window" style = "display : none"></div>  
+                </div>
+
+                <div id = "input-bar">
+                        <textarea id = "text-input" name = "source "></textarea>
+                        <input type = "file" id = "input-files" multiple style = "display : none">
+                        <i class="fa-solid fa-volume-high" id="speak-icon"></i>
+                        <i class="fa-solid fa-plus" id="new-chat-plus-icon"></i>
+                        <button id="send-button" style="display:none"><i class="fa-solid fa-arrow-up"></i></button> 
+                </div>
+            </div>
+        </div>
+    
+    </body>
+</html>
