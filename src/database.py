@@ -48,13 +48,13 @@ def add_user(username, password):
     connection.close()
 
 def get_user(username):
-    #gets existing usernames from database
+    #gets existing user details from database
     connection = sqlite3.connect(DB_PATH)
     cursor = connection.cursor()
 
-    cursor.execute("SELECT user_id, username FROM users WHERE username = ?" ,
+    cursor.execute("SELECT user_id, username, password FROM users WHERE username = ?" ,
                     (username,))
-    result = cursor.fetchone() #returns only first row, works because username is unique
+    result = cursor.fetchone() #returns only first row as a tuple, works because username is unique
     
     connection.close()
 
@@ -81,7 +81,7 @@ def get_session_ids(user_id):
 
     cursor.execute("SELECT session_id, session_name FROM sessions WHERE user_id = ?" ,
                     (user_id,))
-    result = cursor.fetchall() #returns list of all session ids
+    result = cursor.fetchall() #returns list of tuples of all session ids
     
     connection.close()
 
@@ -94,7 +94,7 @@ def get_session_history(user_id,session_id):
 
     cursor.execute("SELECT question, answer, feedback FROM history WHERE user_id = ? AND session_id = ? ORDER BY history_id" ,
                     (user_id, session_id))
-    result = cursor.fetchall() #returns list of all session rows
+    result = cursor.fetchall() #returns list of tuples of all session rows
     
     connection.close()
 
@@ -120,7 +120,7 @@ def add_session(user_id):
                     (user_id,))
 
     connection.commit()
-    rowid = cursor.lastrowid #session_id
+    rowid = cursor.lastrowid #session_id as lastrowid returns primary key
     connection.close()
 
     return rowid

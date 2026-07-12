@@ -34,7 +34,7 @@ def process_document(doc_path_list) -> list:
 
     return faiss_indices, chunks_list
 
-def process_question(ques_str , faiss_indices , chunks_list) -> str:
+def process_question(ques_str , faiss_indices , chunks_list, history, feedback) -> str:
     #returns response to user ques
 
     #relevant chunks' list for user ques
@@ -43,17 +43,8 @@ def process_question(ques_str , faiss_indices , chunks_list) -> str:
     #web results string for user ques
     web_result_str = webresult(ques_str)
 
-    his = get_history()
-    history = []
-    for h in his:
-        q = h["ques"] #ques str
-        r = h["response"] #response str
-        l = q + "  :  " + r
-        history.append(l)
-    
-
     #prompt for llm
-    prpt = prompt(ques_str, web_result_str, chunks_str, "\n\n".join(history) , "\n\n".join(get_feedback()))
+    prpt = prompt(ques_str, web_result_str, chunks_str, "\n\n".join(history) , "\n\n".join(feedback))
 
     #llm response
     llm_ans = llm_call(prpt)

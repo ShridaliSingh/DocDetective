@@ -2,6 +2,7 @@ import os
 from pipeline import process_document, process_question
 from speak import speak
 from memory import add_feedback, add_history
+from memory import get_history, get_feedback
 import pygame # type: ignore
 
 def main():
@@ -38,8 +39,16 @@ def main():
                 print()
                 print("Session ended.")
                 return 
+            
+            his = get_history() #list of dics
+            history = []
+            for h in his:
+                q = h["ques"] #ques str
+                r = h["response"] #response str
+                l = q + "  :  " + r
+                history.append(l)
 
-            llm_ans = process_question(user_ques, faiss_indices , chunks_list)
+            llm_ans = process_question(user_ques, faiss_indices , chunks_list, history, feedback)
             print(f"Response : {llm_ans}")
 
             spk = input("Do you want to read aloud the last response? (y/n) : ").lower()

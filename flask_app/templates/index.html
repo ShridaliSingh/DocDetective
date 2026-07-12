@@ -18,7 +18,7 @@
                 <h2>Interrogate your documents. Get the truth.</h2>
             </div>
 
-            <div class = "login">
+            <div class = "login" id = "login-div">
                 <p id = "login-header">Login</p>
 
                 <input type = "text" name = "source " placeholder = "Username" id = "login-username">
@@ -37,7 +37,7 @@
                 <button id = "log-signin">Sign-in</button> 
             </div>
 
-            <div class = "signin" style = "display : none">
+            <div class = "signin" id = "signin-div" style = "display : none">
                 <p id = "signin-header">Sign-in</p>
 
                 <input type = "text" name = "source " placeholder = "Username" id = "signin-username">
@@ -60,11 +60,11 @@
             
             <div class = "side-panel expanded">
                 <p id = "app-name">DocDetective</p>
-                <i class="fa solid fa-sidebar" id="sidebar-toggle"></i>
+                <i class="fa solid fa-table-columns" id="sidebar-toggle"></i>
 
                 <!new chat button>
                 <div id = "new-chat-wrapper">
-                    <button id = "new-chat">New chat</button>
+                    <span id = "new-chat">New chat</span>
                     <i class="fa-solid fa-pen-to-square" id="new-chat-icon"></i>
                 </div>
                 
@@ -83,21 +83,22 @@
                 <div class = "displayed-content">
             
                     <div id = "new-chat-content">
-                        <p><span id ="welcome-text"></span><span id="welcome-username"></span></p>
+                        <p><span id="welcome-username"></span></p>
                     </div> 
 
                     <div id="chat-window" style = "display : none"></div>  
                 </div>
 
                 <div id = "input-bar">
-                        <textarea id = "text-input" name = "source "></textarea>
-                        <input type = "file" id = "input-files" multiple style = "display : none">
-                        <i class="fa-solid fa-volume-high" id="speak-icon"></i>
-                        <i class="fa-solid fa-plus" id="new-chat-plus-icon"></i>
-                        <button id="send-button" style="display:none"><i class="fa-solid fa-arrow-up"></i></button> 
+                    <div id = "file-chips"style = "display:none"></div>
+                    <textarea id = "text-input" name = "source " placeholder = "Write a message..."></textarea>
+                    <input type = "file" id = "input-files" accept=".pdf,.docx,.pptx,.txt" multiple style = "display : none">
+                    <i class="fa-solid fa-volume-high" id="speak-icon"></i>
+                    <i class="fa-solid fa-plus" id="new-chat-plus-icon"></i>
+                    <button id="send-button" style="display:none"><i class="fa-solid fa-arrow-up"></i></button> 
                 </div>
             </div>
         </div>
-    
+
     </body>
 </html>
