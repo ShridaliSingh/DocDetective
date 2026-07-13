@@ -2,6 +2,7 @@ let currentSessionId = null
 let currentAudio = null
 let currentHistoryId = null
 let oldText = ""
+let isloading = false
 
 fetch("/check-session")
     .then(function(response){
@@ -16,97 +17,126 @@ fetch("/check-session")
 
             loadsessions()
         }
+        else{
+            document.getElementById("login-screen").style.display = "flex"
+        }
     })
 
 function loadsessions(){
     document.getElementById("history-list").innerHTML = ""
     fetch("/user-sessions")
-        .then(function(response){
-            return response.json()
-        }).then(function(data){ //list of dictionaries is coming in as data
-            if (data.length === 0){
-                return
-            }
-            else{
-                data.forEach(function(session){
-                    element = document.createElement("li")
-                    element.dataset.sessionid = session["session_id"]
-                    element.textContent = session["session_name"] ? session["session_name"] : "New Chat"
+    .then(function(response){
+        return response.json()
+    }).then(function(data){ //list of dictionaries is coming in as data
+        if (data.length === 0){
+            return
+        }
+        else{
+            data.forEach(function(session){
+                element = document.createElement("li")
+                let name_span = document.createElement("span")
+                element.dataset.sessionid = session["session_id"]
+                name_span.textContent = session["session_name"] ? session["session_name"] : "New Chat"
+                element.appendChild(name_span)
+            
+                rename_icon = document.createElement("i")
+                rename_icon.className = "fa-solid fa-pencil"
+                element.appendChild(rename_icon)
+                document.getElementById("history-list").appendChild(element)
+
                 
-                    rename_icon = document.createElement("i")
-                    rename_icon.className = "fa-solid fa-ellipsis"
-                    element.appendChild(rename_icon)
-                    document.getElementById("history-list").appendChild(element)
+                rename_icon.addEventListener("click", function(event){
+                    event.stopPropagation()
+                    const li = this.parentElement  // the li that contains this icon
+                    oldText = name_span.textContent
+                    name_span.setAttribute("contenteditable", "true")
+                    name_span.textContent = "" 
+                    name_span.focus()
+                })
+        
+                name_span.addEventListener("keydown", function(event){
+                    if (event.key === "Enter"){
+                    event.preventDefault()
+                    name_span.blur()
+                }
+                })
 
-                    rename_icon.addEventListener("click", function(event){
-                        event.stopPropagation()
-                        oldText = element.textContent
-                        element.contenteditable = "true"
+                name_span.addEventListener("blur", function(){
+                new_text = name_span.textContent.trim()
+                
+                if (oldText != new_text){
+                    fetch("/update_session_name", {
+                        method: "POST",
+                        headers: {"Content-Type":"application/json"},
+                        body: JSON.stringify({"session_id" : element.dataset.sessionid, "session_name" : new_text })
+                    }).then(function(response){
+                        return response.json()
+                    }).then(function(data){
+                        if (data["success"] === true){
+                            loadsessions()
+                            if (element.dataset.sessionid == currentSessionId){
+                            document.getElementById("session-title").textContent = new_text
+                            }
+                        }
                     })
-
-                    element.addEventListener("blur", function(){
-                    new_text = element.textContent
+                }
+                name_span.setAttribute("contenteditable", "false")
                     
-                    if (oldText != new_text){
-                        fetch("/update_session_name", {
-                            method: "POST",
-                            headers: {"Content-Type":"application/json"},
-                            body: JSON.stringify({"session_id" : element.database.sessionid, "session_name" : new_text })
-                        }).then(function(response){
-                            return response.json()
-                        }).then(function(data){
-                            if (data["success"] === True){
-                                loadsessions()
-                            }
-                        })
-                    }
-                    element.contenteditable = "false"
-                        
-                    })
+                })
 
+                thissessionid = element.dataset.sessionid 
+                if (thissessionid != currentSessionId){
+                element.addEventListener("click", function(){
+                    const sessionId = this.dataset.sessionid
+                    fetch("/session_history/" + sessionId)
+                    .then(function(response){
+                        return response.json()
+                    }).then(function(data){
+                        sess_hist = data["history"] //list of tuples
 
-                    element.addEventListener("click", function(){
-                        fetch("/session_history/" + element.dataset.sessionid)
-                        .then(function(response){
-                            return response.json()
-                        }).then(function(data){
-                            sess_hist = data["history"] //list of tuples
+                        document.getElementById("chat-window").innerHTML = ""
 
-                            document.getElementById("chat-window").innerHTML = ""
+                        for (i = 0; i < sess_hist.length; i++){
+                            let ques = sess_hist[i][0]
+                            let ans = sess_hist[i][1]
 
-                            for (i = 0; i < sess_hist.length; i++){
-                                let ques = sess_hist[i][0]
-                                let ans = sess_hist[i][1]
+                            let pques = document.createElement("div")
+                            pques.className = "past_ques-bubble"
+                            pques.textContent = ques
+                            document.getElementById("chat-window").appendChild(pques)
 
-                                let pques = document.createElement("div")
-                                pques.className = "past_ques-bubble"
-                                pques.textContent = ques
-                                document.getElementById("chat-window").appendChild(pques)
+                            let pans = document.createElement("div")
+                            pans.className = "past_ans-bubble"
+                            pans.textContent = ans
+                            document.getElementById("chat-window").appendChild(pans)
+                        }
 
-                                let pans = document.createElement("div")
-                                pans.className = "past_ans-bubble"
-                                pans.textContent = ans
-                                document.getElementById("chat-window").appendChild(pans)
-                            }
+                        document.getElementById("chat-window").style.display = "block"
+                        document.getElementById("new-chat-content").style.display = "none"
+                        document.getElementById("input-bar").style.display = "none"
 
-                            document.getElementById("chat-window").style.display = "block"
-                            document.getElementById("new-chat-content").style.display = "none"
-                            document.getElementById("input-bar").style.display = "none"
+                        document.getElementById("session-title").textContent = name_span.textContent
 
-                            document.getElementById("session-title").textContent = session["session_name"]
-
-                            currentSessionId = element.dataset.sessionid 
-
-                        })
-
+                        currentSessionId = sessionId
+                        loadsessions()
                     })
                 })
             }
-        })
-    }
+            })
+        }
+    })
+}
 
 function handleSend(){
-    document.getElementById("feedback-bar")?.remove()
+    if (isloading === true) return
+
+    if (currentAudio){
+    currentAudio.pause()
+    currentAudio = null
+    }
+
+    document.getElementById("text-input").style.height = "52px"
+    document.getElementById("feedback_bar")?.remove()
     f = []
     if (document.getElementById("file-chips").children.length > 0){
         for (let i = 0; i < document.getElementById("file-chips").children.length; i++){
@@ -130,105 +160,243 @@ function handleSend(){
         ques.className = "ques-bubble"
         ques.textContent = document.getElementById("text-input").value
         document.getElementById("chat-window").appendChild(ques)
+        document.getElementById("new-chat-content").style.display = "none"
+        document.getElementById("chat-window").style.display = "block"
+        document.getElementById("text-input").value = ""
+        document.getElementById("send-button").style.display = "none"
 
-        fetch("/ask", {
-        method: "POST",
-        headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({"ques" : document.getElementById("text-input").value})
-        }).then(function(response){
-            return response.json()
-        }).then(function(data){
-            let ans = document.createElement("div")
-            ans.className = "ans-bubble"
-            ans.textContent = data["answer"]
-            document.getElementById("chat-window").appendChild(ans)
+        if (currentSessionId === null){
+        fetch("/new_session")
+        .then(function(response){ return response.json() })
+        .then(function(data){
+            currentSessionId = data["new_session_id"]
+            isloading = true
 
-            document.getElementById("new-chat-content").style.display = "none"
-            document.getElementById("chat-window").style.display = "block"
+            let loading = document.createElement("div")
+            loading.className = "load_bar"
+            loading.id = "loading_bar"
+            loading.appendChild(document.createElement("span"))
+            document.getElementById("chat-window").appendChild(loading)
 
-            document.getElementById("text-input").value = ""
-            document.getElementById("file-chips").innerHTML = ""
-            document.getElementById("send-button").style.display = "none"
-            document.getElementById("file-chips").style.display = "none"
+            fetch("/ask",{
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({"ques" : ques.textContent})
+            }).then(function(response){
+                return response.json()
+            }).then(function(data){
+                isloading = false
+                let ans = document.createElement("div")
+                ans.className = "ans-bubble"
+                ans.textContent = data["answer"]
+                document.getElementById("loading_bar").remove()
+                document.getElementById("chat-window").appendChild(ans)
 
-            if (data["session_name"] != null){
-                document.getElementById("session-title").textContent = data["session_name"]
-            }
+                document.getElementById("text-input").value = ""
+                document.getElementById("text-input").style.height = "52px"
+                document.getElementById("file-chips").innerHTML = ""
+                document.getElementById("file-chips").style.display = "none"
 
-            let fbbar = document.createElement("div")
-            fbbar.className = "feedback_bar"
-            fbbar.id = "feedback_bar"
+                if (data["session_name"] != null){
+                    document.getElementById("session-title").textContent = data["session_name"]
+                    loadsessions()
+                }
 
-            let feed_positive = document.createElement("button")
-            feed_positive.className = "feedback-positive"
-            feed_positive.id = "feedback_positive"
-            feed_positive.textContent = "👍"
+                let fbbar = document.createElement("div")
+                fbbar.className = "feedback_bar"
+                fbbar.id = "feedback_bar"
 
-            let feed_negative = document.createElement("button")
-            feed_negative.className = "feedback-negative"
-            feed_negative.id = "feedback-negative"
-            feed_negative.textContent = "👎"
+                let feed_positive = document.createElement("button")
+                feed_positive.className = "feedback-positive"
+                feed_positive.id = "feedback_positive"
+                feed_positive.textContent = "👍"
 
-            fbbar.appendChild(feed_positive)
-            fbbar.appendChild(feed_negative)
-            document.getElementById("chat-window").appendChild(fbbar)
+                let feed_negative = document.createElement("button")
+                feed_negative.className = "feedback-negative"
+                feed_negative.id = "feedback_negative"
+                feed_negative.textContent = "👎"
 
-            currentHistoryId = data["history_id"]
+                fbbar.appendChild(feed_positive)
+                fbbar.appendChild(feed_negative)
+                document.getElementById("chat-window").appendChild(fbbar)
 
-            feed_positive.addEventListener("click", function(){
-                document.getElementById("feedback_bar").remove()
-            })
+                currentHistoryId = data["history_id"]
 
-            feed_negative.addEventListener("click", function(){
-                let feed_text = document.createElement("textarea")
-                feed_text.className = "ftext"
-                feed_text.id = "f_text"
-                fbbar.appendChild(feed_text)
-
-                let submit = document.createElement("button")
-                submit.className = "submit_button"
-                submit.id = "submit"
-                submit.style.display = "none"
-                fbbar.appendChild(submit)
-
-                feed_text.addEventListener("input", function(){
-                    if (document.getElementById("feed_text").value === ""){
-                        document.getElementById("submit").style.display = "none"
-                    }
-                    else{
-                        document.getElementById("submit").style.display = "block"
-                    }
+                feed_positive.addEventListener("click", function(){
+                    document.getElementById("feedback_bar").remove()
                 })
 
-                submit.addEventListener("click", function(){
-                    let feed_text_ans_bubble = document.createElement("div")
-                    feed_text_ans_bubble.className = "ftext_abubble"
-                    feed_text_ans_bubble.id = "f_text_ans_bubble"
+                feed_negative.addEventListener("click", function(){
+                    if (document.getElementById("f_text")){
+                        return
+                    }
 
-                    feed_text_ans_bubble.textContent = feed_text.value
-                    ans.appendChild(feed_text_ans_bubble)
+                    let feed_text = document.createElement("textarea")
+                    feed_text.className = "ftext"
+                    feed_text.id = "f_text"
+                    feed_text.placeholder = "What went wrong with this response?"
+                    fbbar.appendChild(feed_text)
 
-                    fbbar.remove()
+                    let submit = document.createElement("button")
+                    submit.className = "submit_button"
+                    submit.id = "submit"
+                    submit.textContent = "Submit"
+                    submit.style.display = "none"
+                    fbbar.appendChild(submit)
 
-                    fetch("/feedback",{
-                        method: "POST",
-                        headers: {"Content-Type":"application/json"},
-                        body: JSON.stringify({"feedback" : document.getElementById("f_text").value, "history_id" : currentHistoryId})
+                    feed_text.addEventListener("input", function(){
+                        if (document.getElementById("f_text").value === ""){
+                            document.getElementById("submit").style.display = "none"
+                        }
+                        else{
+                            document.getElementById("submit").style.display = "block"
+                        }
+                    })
+
+                    feed_text.addEventListener("keydown", function(event){
+                    if (event.key === "Enter" && !event.shiftKey){
+                        event.preventDefault()
+                        submit.click()
+                        }
+                    })
+
+                    submit.addEventListener("click", function(){
+                        fbbar.remove()
+
+                        fetch("/feedback",{
+                            method: "POST",
+                            headers: {"Content-Type":"application/json"},
+                            body: JSON.stringify({"feedback" : feed_text.value, "history_id" : currentHistoryId})
+                        })
                     })
                 })
             })
-        })
+        }).catch(function(){
+                isloading = false
+            })
+            } else {
+                isloading = true
+
+            let loading = document.createElement("div")
+            loading.className = "load_bar"
+            loading.id = "loading_bar"
+            loading.appendChild(document.createElement("span"))
+            document.getElementById("chat-window").appendChild(loading)
+
+            fetch("/ask", {
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({"ques" : ques.textContent})
+            }).then(function(response){
+                return response.json()
+            }).then(function(data){
+                isloading = false
+                let ans = document.createElement("div")
+                ans.className = "ans-bubble"
+                ans.textContent = data["answer"]
+                document.getElementById("loading_bar").remove()
+                document.getElementById("chat-window").appendChild(ans)
+
+                document.getElementById("text-input").value = ""
+                document.getElementById("text-input").style.height = "52px"
+                document.getElementById("file-chips").innerHTML = ""
+                document.getElementById("file-chips").style.display = "none"
+
+                if (data["session_name"] != null){
+                    document.getElementById("session-title").textContent = data["session_name"]
+                }
+
+                let fbbar = document.createElement("div")
+                fbbar.className = "feedback_bar"
+                fbbar.id = "feedback_bar"
+
+                let feed_positive = document.createElement("button")
+                feed_positive.className = "feedback-positive"
+                feed_positive.id = "feedback_positive"
+                feed_positive.textContent = "👍"
+
+                let feed_negative = document.createElement("button")
+                feed_negative.className = "feedback-negative"
+                feed_negative.id = "feedback-negative"
+                feed_negative.textContent = "👎"
+
+                fbbar.appendChild(feed_positive)
+                fbbar.appendChild(feed_negative)
+                document.getElementById("chat-window").appendChild(fbbar)
+
+                currentHistoryId = data["history_id"]
+
+                feed_positive.addEventListener("click", function(){
+                    document.getElementById("feedback_bar").remove()
+                })
+
+                feed_negative.addEventListener("click", function(){
+                    if (document.getElementById("f_text")){
+                        return
+                    }
+                    let feed_text = document.createElement("textarea")
+                    feed_text.className = "ftext"
+                    feed_text.id = "f_text"
+                    feed_text.placeholder = "What went wrong with this response?"
+                    fbbar.appendChild(feed_text)
+
+                    let submit = document.createElement("button")
+                    submit.className = "submit_button"
+                    submit.id = "submit"
+                    submit.textContent = "Submit"
+                    submit.style.display = "none"
+                    fbbar.appendChild(submit)
+
+                    feed_text.addEventListener("input", function(){
+                        if (document.getElementById("f_text").value === ""){
+                            document.getElementById("submit").style.display = "none"
+                        }
+                        else{
+                            document.getElementById("submit").style.display = "block"
+                        }
+                    })
+
+                    feed_text.addEventListener("keydown", function(event){
+                    if (event.key === "Enter" && !event.shiftKey){
+                        event.preventDefault()
+                        submit.click()
+                        }
+                    })
+
+                    submit.addEventListener("click", function(){
+                        fbbar.remove()
+
+                        fetch("/feedback",{
+                            method: "POST",
+                            headers: {"Content-Type":"application/json"},
+                            body: JSON.stringify({"feedback" : feed_text.value, "history_id" : currentHistoryId})
+                        })
+                    })
+                })
+            }).catch(function(){
+                isloading = false
+            })
+            }
+        
     }
 }
 
 document.getElementById("log-signin").addEventListener("click", function(){
     document.getElementById("login-div").style.display = "none" //hide file selector 
-    document.getElementById("signin-div").style.display = "block"//show file selector
+    document.getElementById("signin-div").style.display = "flex"//show file selector
+    document.querySelector(".error-message")?.remove()
+    document.querySelector(".server-error-message")?.remove()
+    document.getElementById("login-username").value = ""
+    document.getElementById("login-password").value = ""
     })
 
 document.getElementById("sign-login").addEventListener("click", function(){
     document.getElementById("signin-div").style.display = "none" //hide file selector 
-    document.getElementById("login-div").style.display = "block"
+    document.getElementById("login-div").style.display = "flex"
+    document.querySelector(".error-message")?.remove()
+    document.querySelector(".server-error-message")?.remove()
+    document.getElementById("signin-username").value = ""
+    document.getElementById("signin-password").value = ""
     })
 
 document.getElementById("login").addEventListener("click", function(){
@@ -241,6 +409,10 @@ document.getElementById("login").addEventListener("click", function(){
         document.getElementById("login-div").appendChild(error)
         }
     else{
+        loadsessions() 
+        document.querySelector(".error-message")?.remove()
+        document.querySelector(".server-error-message")?.remove()
+
         fetch("/login", {
             method: "POST",
             headers: {"Content-Type":"application/json"},
@@ -262,14 +434,7 @@ document.getElementById("login").addEventListener("click", function(){
                 document.getElementById("main-screen").style.display = "block" //show it 
                 document.getElementById("profile-initial").textContent = data["username"][0].toUpperCase()
                 document.getElementById("welcome-username").textContent = "Hello, " + data["username"] + "!"
-
-                fetch("/new_session")
-                .then(function(response){
-                    return response.json()
-                }).then(function(data){
-                    currentSessionId = data["new_session_id"]
-                    loadsessions()
-                })
+                loadsessions()
                 }
             })
         } 
@@ -285,6 +450,9 @@ document.getElementById("signin").addEventListener("click", function(){
         document.getElementById("signin-div").appendChild(error)
         }
     else{
+        document.querySelector(".error-message")?.remove()
+        document.querySelector(".server-error-message")?.remove()
+
         fetch("/signin", {
             method: "POST",
             headers: {"Content-Type":"application/json"},
@@ -306,14 +474,8 @@ document.getElementById("signin").addEventListener("click", function(){
                 document.getElementById("main-screen").style.display = "block" //show it 
                 document.getElementById("profile-initial").textContent = data["username"][0].toUpperCase()
                 document.getElementById("welcome-username").textContent = "Hello, " + data["username"] + "!"
+                loadsessions()
 
-                fetch("/new_session")
-                .then(function(response){
-                    return response.json()
-                }).then(function(data){
-                    currentSessionId = data["new_session_id"]
-                    loadsessions()
-                })
                 }
             })
         } 
@@ -344,11 +506,18 @@ document.getElementById("logout").addEventListener("click", function(){
     }).then(function(data){
         if (data["success"]){
         document.getElementById("main-screen").style.display = "none" //hide it
-        document.getElementById("login-screen").style.display = "block"
+        document.getElementById("login-screen").style.display = "flex"
         document.getElementById("login-username").value = ""
         document.getElementById("signin-username").value = ""
         document.getElementById("login-password").value = ""
         document.getElementById("signin-password").value = ""
+
+        document.getElementById("chat-window").innerHTML = ""
+        document.getElementById("session-title").textContent = ""
+        document.getElementById("new-chat-content").style.display = "block"
+        document.getElementById("input-bar").style.display = "block"
+        document.getElementById("history-list").innerHTML = ""
+        currentSessionId = null
 
         }
     })
@@ -359,22 +528,15 @@ document.getElementById("sidebar-toggle").addEventListener("click", function(){
 })
 
 document.getElementById("new-chat-wrapper").addEventListener("click", function(){
-    if (currentSessionId !== null){
-        return
-    }else{
-        
-        fetch("/new-session")
-        .then(function(response){
-            return response.json()
-        }).then(function(data){
-            currentSessionId = data["new_session_id"]
+    if (document.getElementById("chat-window").children.length > 0){
+            currentSessionId = null
             document.getElementById("new-chat-content").style.display = "block"
             document.getElementById("session-title").textContent = ""
             document.getElementById("chat-window").style.display = "none"
             document.getElementById("chat-window").innerHTML = ""
+            document.getElementById("input-bar").style.display = "block"
 
-            loadsessions()
-        })
+           // loadsessions()
     }
 })
 
@@ -383,10 +545,18 @@ document.getElementById("new-chat-plus-icon").addEventListener("click",function(
 })
 
 document.getElementById("input-files").addEventListener("change", function(){
-    f = FormData()
+    f = new FormData()
     for (let i = 0; i < this.files.length; i++){
     f.append("files", this.files[i])
     }
+
+    document.getElementById("file-chips").style.display = "flex"
+    let upding = document.createElement("div")
+    upding.className = "uploading..."
+    upding.textContent = "Uploading..."
+    document.getElementById("file-chips").appendChild(upding)
+
+
 
     fetch("/upload", {
         method: "POST",
@@ -394,13 +564,15 @@ document.getElementById("input-files").addEventListener("change", function(){
     }).then(function(response){
         return response.json()
     }).then(function(data){
+        upding.remove()
         if (data["accepted_names"].length === 0){
+            document.getElementById("file-chips").style.display = "none" 
             return 
         }
         else{
             document.getElementById("send-button").style.display = "block"
-            document.getElementById("file-chips").style.display = "block"
-            data.forEach(function(filename){
+            document.getElementById("file-chips").style.display = "flex"
+            data["accepted_names"].forEach(function(filename){
                 element = document.createElement("div")
                 element.textContent = filename
                 document.getElementById("file-chips").appendChild(element)
@@ -411,7 +583,7 @@ document.getElementById("input-files").addEventListener("change", function(){
             toast = document.createElement("div")
             toast.className = "rejected_toast"
             document.body.appendChild(toast)
-            data.forEach(function(filename){
+            data["rejected_names"].forEach(function(filename){
                 element = document.createElement("div")
                 element.textContent = filename
                 toast.appendChild(element)
@@ -424,6 +596,8 @@ document.getElementById("input-files").addEventListener("change", function(){
 })
 
 document.getElementById("text-input").addEventListener("input", function(){
+    this.style.height = "52px"
+    this.style.height = this.scrollHeight + "px"
     if (document.getElementById("text-input").value === ""){
         document.getElementById("send-button").style.display = "none"
     }
@@ -458,6 +632,7 @@ document.getElementById("send-button").addEventListener("click", function(){
 
 document.getElementById("text-input").addEventListener("keydown", function(event){
     if (event.key === "Enter" && !event.shiftKey){
+        event.preventDefault()
         handleSend()
     }
 })
@@ -465,7 +640,7 @@ document.getElementById("text-input").addEventListener("keydown", function(event
 
 document.getElementById("session-title").addEventListener("click", function(){
     oldText = document.getElementById("session-title").textContent
-    document.getElementById("session-title").contenteditable = "true"
+    document.getElementById("session-title").setAttribute("contenteditable", "true")
 })
 
 document.getElementById("session-title").addEventListener("blur", function(){
@@ -479,11 +654,17 @@ document.getElementById("session-title").addEventListener("blur", function(){
         }).then(function(response){
             return response.json()
         }).then(function(data){
-            if (data["success"] === True){
+            if (data["success"] === true){
                 loadsessions()
             }
         })
     }
-    document.getElementById("session-title").contenteditable = "false"
-        
+    document.getElementById("session-title").setAttribute("contenteditable", "false")
     })
+
+document.getElementById("session-title").addEventListener("keydown", function(event){
+    if (event.key === "Enter"){
+        event.preventDefault()
+        document.getElementById("session-title").blur()
+    }
+})

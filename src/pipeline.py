@@ -41,13 +41,19 @@ def process_question(ques_str , faiss_indices , chunks_list, history, feedback) 
     chunks_str = retrieve(ques_str, faiss_indices, chunks_list, K)
 
     #web results string for user ques
-    web_result_str = webresult(ques_str)
+    try :
+        web_result_str = webresult(ques_str)
+    except:
+        web_result_str = ""
 
     #prompt for llm
     prpt = prompt(ques_str, web_result_str, chunks_str, "\n\n".join(history) , "\n\n".join(feedback))
 
     #llm response
-    llm_ans = llm_call(prpt)
+    try :
+        llm_ans = llm_call(prpt)
+    except :
+        llm_ans = "I'm currently unavailable due to rate limits. Please try again in a few minutes."
 
     return llm_ans
 

@@ -37,6 +37,7 @@ def check_username():
 
 @app.route("/login", methods = ["POST"])
 def login():
+    session.clear()
     data = request.get_json() #data from browser (with plain password)
     
     result_db = get_user(data["username"]) #data from database
@@ -56,6 +57,7 @@ def login():
 
 @app.route("/signin", methods = ["POST"])
 def signin():
+    session.clear()
     data = request.get_json() #data from browser (with plain password)
     
     result_db = get_user(data["username"]) #data from database
@@ -88,6 +90,9 @@ def check_session():
 
 @app.route("/user-sessions")
 def user_sessions():
+    if not session.get("user_id"):
+        return jsonify([])
+    
     list_tuples = get_session_ids(session["user_id"])
     sess = []
     for _ in list_tuples:
@@ -98,12 +103,16 @@ def user_sessions():
 
     return jsonify(sess)
 
-@app.route("/new-session")
+@app.route("/new_session")
 def new_session():
+    if not session.get("user_id"):
+        return jsonify([])
+    
     list_tuples = get_session_ids(session["user_id"])
 
     if list_tuples == []:
         new_session_id = add_session(session["user_id"])
+        session["session_id"] = new_session_id
         return jsonify({"new_session_id" : new_session_id}) 
     
     sess = 0
@@ -113,8 +122,10 @@ def new_session():
     
     if get_session_history(session["user_id"],sess) != []:
         new_session_id = add_session(session["user_id"])
+        session["session_id"] = new_session_id
         return jsonify({"new_session_id" : new_session_id})
     else:
+        session["session_id"] = sess
         return jsonify({"new_session_id" : sess})
 
 @app.route("/upload", methods = ["POST"])
@@ -162,10 +173,14 @@ def speak():
 @app.route("/ask",methods = ["POST"])
 def ask():
     data = request.get_json() #user-question
-    faissi_clist = user_data[session["user_id"]]
-    fi = faissi_clist["faiss_indices"]
-    cl = faissi_clist["chunks_list"]
-
+    faissi_clist = user_data.get(session["user_id"])
+    if faissi_clist is None:
+        fi = None
+        cl = []
+    else:
+        fi = faissi_clist["faiss_indices"]
+        cl = faissi_clist["chunks_list"]
+    
     try:
         history = get_session_history(session["user_id"],session["session_id"]) #list of tuples
         q_a = []
@@ -206,7 +221,7 @@ def session_history(session_id):
     return jsonify({"history" : history})
 
 @app.route("/update_session_name", methods = ["POST"])
-def update_session_name():
+def update_sess_name():
     data = request.get_json()
     sessid = data["session_id"]
     sessname = data["session_name"]

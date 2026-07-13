@@ -11,7 +11,7 @@
 
     <body>
 
-        <div id = "login-screen">
+        <div id = "login-screen" style = "display : none">
 
             <div id = "header">
                 <h1>DocDetective</h1>
@@ -59,8 +59,11 @@
         <div id = "main-screen" style = "display : none">
             
             <div class = "side-panel expanded">
-                <p id = "app-name">DocDetective</p>
-                <i class="fa solid fa-table-columns" id="sidebar-toggle"></i>
+
+                <div id = "sidebar-header">
+                    <p id = "app-name">DocDetective</p>
+                    <i class="fa solid fa-table-columns" id="sidebar-toggle"></i>
+                </div>
 
                 <!new chat button>
                 <div id = "new-chat-wrapper">
@@ -90,12 +93,17 @@
                 </div>
 
                 <div id = "input-bar">
+
                     <div id = "file-chips"style = "display:none"></div>
-                    <textarea id = "text-input" name = "source " placeholder = "Write a message..."></textarea>
-                    <input type = "file" id = "input-files" accept=".pdf,.docx,.pptx,.txt" multiple style = "display : none">
-                    <i class="fa-solid fa-volume-high" id="speak-icon"></i>
-                    <i class="fa-solid fa-plus" id="new-chat-plus-icon"></i>
-                    <button id="send-button" style="display:none"><i class="fa-solid fa-arrow-up"></i></button> 
+
+                    <div class="input-inner">
+                        <textarea id = "text-input" name = "source " placeholder = "Write a message..."></textarea>
+                        <input type = "file" id = "input-files" accept=".pdf,.docx,.pptx,.txt" multiple style = "display : none">
+                        <i class="fa-solid fa-volume-high" id="speak-icon"></i>
+                        <i class="fa-solid fa-plus" id="new-chat-plus-icon"></i>
+                        <button id="send-button" style="display:none"><i class="fa-solid fa-arrow-up"></i></button>
+                    </div> 
+
                 </div>
             </div>
         </div>
