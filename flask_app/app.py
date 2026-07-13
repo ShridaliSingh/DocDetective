@@ -11,6 +11,7 @@ from gtts import gTTS
 import io
 from pipeline import process_document, process_question
 from database import create_tables, get_user, add_user, get_session_ids, add_session, get_session_history,add_history, update_session_name, add_feedback
+import logging
 
 load_dotenv()
 
@@ -230,8 +231,7 @@ def update_sess_name():
 
     return jsonify({"success" : True})
 
-
-
-
 if __name__ == "__main__":
-    app.run(debug=True)
+    log = logging.getLogger('werkzeug')
+    log.setLevel(logging.WARNING)
+    app.run(host="0.0.0.0", port=7860, debug=False)

@@ -1,0 +1,8 @@
+.venv
+data/
+.env
+database/docdetective.db
+uploads/* 
+.gitignore
+__pycache__
+*.pyc
