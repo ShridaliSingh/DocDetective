@@ -100,7 +100,7 @@ DocDetective is a document Q&A application that lets you upload files and ask qu
 - Scanned PDFs not supported - PyMuPDF can only extract text from text-based PDFs, not image-based scans.
 - Web search always on - Tavily is called for every question, even when not needed (e.g. purely document-based questions).
 - Groq rate limits - free tier has request limits, app shows a friendly error message when limit is hit.
-- gTTS requires internet - text-to-speech will not work offline.
+- Text-to-speech may not work on the deployed version - gTTS uses Google Translate's public endpoint which rate limits server IPs on shared hosting.
 - No file size limit enforced - very large documents may cause slow processing or memory issues.
 - Single user FAISS index - vector store is per-session in memory, not persisted to disk.
 - No markdown rendering in chat - answers displayed as plain text.
