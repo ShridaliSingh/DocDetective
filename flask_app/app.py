@@ -215,8 +215,19 @@ def list_documents(session_id):
     session_id = owned_session(session_id)
     if session_id is None:
         return error("Chat not found.", 404)
-    return jsonify([{"document_id": d.document_id, "filename": d.filename, "status": d.status, "error": d.error}
+    return jsonify([{"document_id": d.document_id, "filename": d.filename, "status": d.status, "error": d.error,
+                     "history_id": d.history_id}
                     for d in db.get_documents(session_id)])
+
+
+@app.route("/documents/<session_id>/<int:document_id>", methods=["DELETE"])
+@login_required
+def remove_document(session_id, document_id):
+    session_id = owned_session(session_id)
+    if session_id is None or document_id >= 2**31 or not db.remove_document(session_id, document_id):
+        return error("Document not found.", 404)
+    index_store.invalidate(session_id)  # the old index still contains this document
+    return jsonify({"success": True})
 
 
 # ---------- questions ----------
@@ -229,7 +240,8 @@ def ask():
         return error("Chat not found.", 404)
     if not question or len(question) > MAX_QUESTION_CHARS:
         return error(f"Questions must be 1 to {MAX_QUESTION_CHARS} characters.", 400)
-    if any(d.status == "processing" for d in db.get_documents(session_id)):
+    documents = db.get_documents(session_id)
+    if any(d.status == "processing" for d in documents):
         return error("Your document is still being read. Please try again in a moment.", 409)
 
     past = db.get_session_history(session["user_id"], session_id)
@@ -243,6 +255,7 @@ def ask():
         return error(str(problem), 503)
 
     history_id = db.add_history(session["user_id"], session_id, question, answer)
+    db.mark_sent([d.document_id for d in documents], history_id)
     name = None
     if not past:
         name = question[:30]

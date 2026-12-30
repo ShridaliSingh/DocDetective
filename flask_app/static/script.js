@@ -19,8 +19,8 @@ function toast(message){
 }
 
 // Every call to the server goes through here, so errors are handled in one place.
-async function api(url, data){
-    const options = {}
+async function api(url, data, method){
+    const options = method ? {method: method} : {}
     if (data !== undefined){
         options.method = "POST"
         if (data instanceof FormData){
@@ -103,14 +103,18 @@ async function openSession(sessionId, name){
         const documents = await api("/documents/" + sessionId)
         currentSessionId = sessionId
         el("chat-window").innerHTML = ""
-        const names = documents.filter(d => d.status === "ready").map(d => d.filename)
-        if (names.length) el("chat-window").appendChild(make("div", "filenames-bubble", names.join(" , ")))
         data.history.forEach(function(row){
+            // Each file is shown with the question it was sent with (row[3] is that question's id).
+            const names = documents.filter(d => d.history_id === row[3]).map(d => d.filename)
+            if (names.length) el("chat-window").appendChild(make("div", "filenames-bubble", names.join(" , ")))
             el("chat-window").appendChild(make("div", "ques-bubble", row[0]))
             el("chat-window").appendChild(make("div", "ans-bubble", row[1]))
         })
         showChat()
         clearChips()
+        // Files that were attached but not sent yet go back above the input box.
+        documents.filter(d => d.history_id === null && d.status !== "failed")
+                 .forEach(doc => addChip(sessionId, doc))
         el("session-title").textContent = name
     } catch (error) { toast(error.message) }
 }
@@ -145,8 +149,9 @@ async function handleSend(){
     if (currentAudio){ currentAudio.pause(); currentAudio = null }
     el("feedback_bar")?.remove()
 
-    const files = [...el("file-chips").children].map(chip => chip.textContent)
-    if (files.length) el("chat-window").appendChild(make("div", "filenames-bubble", files.join(" , ")))
+    const chips = [...el("file-chips").children]
+    const files = make("div", "filenames-bubble", chips.map(chip => chip.firstChild.textContent).join(" , "))
+    if (chips.length) el("chat-window").appendChild(files)
     const bubble = make("div", "ques-bubble", question)
     el("chat-window").appendChild(bubble)
     const loading = make("div", "load_bar")
@@ -171,6 +176,11 @@ async function handleSend(){
     } catch (error) {
         loading.remove()
         bubble.remove()
+        files.remove()
+        if (chips.length){
+            el("file-chips").prepend(...chips)   // not sent, so the files go back too
+            el("file-chips").style.display = "flex"
+        }
         toast(error.message)
         el("text-input").value = question   // so the user can retry without retyping
         el("send-button").style.display = "block"
@@ -224,15 +234,45 @@ async function uploadFiles(files){
         files.forEach(file => form.append("files", file))
         const data = await api("/upload", form)
         if (data.rejected_names.length) toast("Not accepted: " + data.rejected_names.join(", "))
-        data.documents.forEach(function(doc){
-            const chip = make("div", "", "Reading " + doc.filename + "...")
-            chip.dataset.pending = "1"
-            chips.appendChild(chip)
-            waitUntilReady(sessionId, doc, chip)
-        })
+        // If the user has opened another chat meanwhile, the files wait in their own chat.
+        if (sessionId === currentSessionId) data.documents.forEach(doc => addChip(sessionId, doc))
+        loadsessions()   // a new chat with only a file must be in the sidebar too
     } catch (error) { toast(error.message) }
     waiting.remove()
     if (chips.children.length === 0) chips.style.display = "none"
+}
+
+// Shows one attached file above the input box, with a button to remove it.
+function addChip(sessionId, doc){
+    const chip = document.createElement("div")
+    const cross = make("button", "chip-remove", "\u00D7")
+    cross.title = "Remove this file"
+    cross.addEventListener("click", () => removeFile(sessionId, doc, chip, cross))
+    chip.append(make("span", "", doc.filename), cross)
+    el("file-chips").appendChild(chip)
+    el("file-chips").style.display = "flex"
+    if (doc.status !== "ready"){
+        chip.firstChild.textContent = "Reading " + doc.filename + "..."
+        chip.dataset.pending = "1"
+        waitUntilReady(sessionId, doc, chip)
+    }
+}
+
+function removeChip(chip){
+    chip.remove()
+    if (el("file-chips").children.length === 0) el("file-chips").style.display = "none"
+}
+
+async function removeFile(sessionId, doc, chip, cross){
+    cross.disabled = true
+    try {
+        await api("/documents/" + sessionId + "/" + doc.document_id, undefined, "DELETE")
+        removeChip(chip)
+        loadsessions()
+    } catch (error) {
+        cross.disabled = false
+        toast(error.message)
+    }
 }
 
 async function waitUntilReady(sessionId, doc, chip){
@@ -241,14 +281,14 @@ async function waitUntilReady(sessionId, doc, chip){
         let status
         try { status = (await api("/documents/" + sessionId)).find(d => d.document_id === doc.document_id) }
         catch { continue }   // a brief network problem: try again
+        if (!chip.isConnected || !status) return   // the user removed it
         if (status.status === "ready"){
             delete chip.dataset.pending
-            chip.textContent = doc.filename
+            chip.firstChild.textContent = doc.filename
             return
         }
         if (status.status === "failed"){
-            chip.remove()
-            if (el("file-chips").children.length === 0) el("file-chips").style.display = "none"
+            removeChip(chip)
             toast(doc.filename + ": " + status.error)
             return
         }

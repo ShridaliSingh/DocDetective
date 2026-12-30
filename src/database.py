@@ -36,13 +36,15 @@ history = Table("history", metadata,
     Column("feedback", Text),
     Index("ix_history_session", "session_id", "history_id"))
 
-# status: processing -> ready | failed
+# status: processing -> ready | failed, or removed by the user.
+# history_id: the question the file was sent with. Empty = attached but not sent yet.
 documents = Table("documents", metadata,
     Column("document_id", Integer, primary_key=True),
     Column("session_id", ForeignKey("sessions.session_id", ondelete="CASCADE"), nullable=False, index=True),
     Column("filename", Text, nullable=False),
     Column("status", String(20), nullable=False),
-    Column("error", Text))
+    Column("error", Text),
+    Column("history_id", ForeignKey("history.history_id", ondelete="SET NULL")))
 
 # The embedding is stored next to its text, so the FAISS index can always be rebuilt.
 chunks = Table("chunks", metadata,
@@ -109,7 +111,8 @@ def owns_session(user_id, session_id):
 def get_session_ids(user_id):
     """Newest first. Chats with no messages and no documents are hidden."""
     has_history = select(history.c.history_id).where(history.c.session_id == sessions.c.session_id).exists()
-    has_document = select(documents.c.document_id).where(documents.c.session_id == sessions.c.session_id).exists()
+    has_document = select(documents.c.document_id).where(
+        documents.c.session_id == sessions.c.session_id, documents.c.status != "removed").exists()
     with engine().connect() as db:
         return db.execute(select(sessions.c.session_id, sessions.c.session_name)
                           .where(sessions.c.user_id == user_id, has_history | has_document)
@@ -133,7 +136,7 @@ def add_history(user_id, session_id, question, answer):
 
 def get_session_history(user_id, session_id):
     with engine().connect() as db:
-        return db.execute(select(history.c.question, history.c.answer, history.c.feedback)
+        return db.execute(select(history.c.question, history.c.answer, history.c.feedback, history.c.history_id)
                           .where(history.c.user_id == user_id, history.c.session_id == session_id)
                           .order_by(history.c.history_id)).all()
 
@@ -154,32 +157,61 @@ def add_document(session_id, filename):
 
 def count_documents(session_id):
     with engine().connect() as db:
-        return db.execute(select(func.count()).select_from(documents)
-                          .where(documents.c.session_id == session_id)).scalar_one()
+        return db.execute(select(func.count()).select_from(documents).where(
+            documents.c.session_id == session_id, documents.c.status != "removed")).scalar_one()
 
 
 def get_documents(session_id):
     with engine().connect() as db:
-        return db.execute(select(documents.c.document_id, documents.c.filename, documents.c.status, documents.c.error)
-                          .where(documents.c.session_id == session_id)
+        return db.execute(select(documents.c.document_id, documents.c.filename, documents.c.status,
+                                 documents.c.error, documents.c.history_id)
+                          .where(documents.c.session_id == session_id, documents.c.status != "removed")
                           .order_by(documents.c.document_id)).all()
 
 
+def remove_document(session_id, document_id):
+    """Deletes a document's chunks and hides it. Only for files that were not sent yet.
+
+    The empty row stays on purpose. SQLite can give a deleted row's id to the next
+    document, and a background job still reading the removed file would then save
+    its text under the wrong document.
+    """
+    with engine().begin() as db:
+        result = db.execute(documents.update().where(
+            documents.c.document_id == document_id, documents.c.session_id == session_id,
+            documents.c.history_id.is_(None), documents.c.status != "removed").values(status="removed", filename=""))
+        if result.rowcount == 1:
+            db.execute(chunks.delete().where(chunks.c.document_id == document_id))
+        return result.rowcount == 1
+
+
+def mark_sent(document_ids, history_id):
+    """Remembers which question the waiting files were sent with, so the chat can show them there."""
+    with engine().begin() as db:
+        db.execute(documents.update().where(
+            documents.c.document_id.in_(document_ids), documents.c.status == "ready",
+            documents.c.history_id.is_(None)).values(history_id=history_id))
+
+
 def save_chunks(document_id, texts, vectors):
-    """Saves every chunk and marks the document ready in ONE transaction:
-    either all of it is stored, or none of it is."""
+    """Marks the document ready and saves every chunk in ONE transaction:
+    either all of it is stored, or none of it is.
+    Does nothing if the user removed the document while it was being read."""
     vectors = np.asarray(vectors, dtype="float32")
     rows = [{"document_id": document_id, "position": i, "content": text, "embedding": vectors[i].tobytes()}
             for i, text in enumerate(texts)]
     with engine().begin() as db:
-        db.execute(chunks.insert(), rows)
-        db.execute(documents.update().where(documents.c.document_id == document_id).values(status="ready"))
+        updated = db.execute(documents.update().where(
+            documents.c.document_id == document_id, documents.c.status == "processing").values(status="ready"))
+        if updated.rowcount == 1:
+            db.execute(chunks.insert(), rows)
 
 
 def fail_document(document_id, error):
     with engine().begin() as db:
-        db.execute(documents.update().where(documents.c.document_id == document_id)
-                   .values(status="failed", error=error))
+        db.execute(documents.update().where(
+            documents.c.document_id == document_id, documents.c.status == "processing")
+            .values(status="failed", error=error))
 
 
 def fail_interrupted_documents():
