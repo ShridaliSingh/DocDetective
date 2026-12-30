@@ -27,9 +27,8 @@ def extract(path) -> str:
                     for r in tab:
                         cells = r.cells
                         for cell in cells:
-                            if cell.has_text_frame:
-                                txt = cell.text_frame.text
-                                raw_text += "\n" + txt
+                            txt = cell.text_frame.text #every table cell has a text frame
+                            raw_text += "\n" + txt
         return raw_text
                 
     elif ext == ".docx":
@@ -57,10 +56,3 @@ def extract(path) -> str:
             if page.get_text():
                 raw_text += "\n" + page.get_text()
         return raw_text
-            
-
-
-
-
-
-

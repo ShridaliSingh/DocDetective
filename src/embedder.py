@@ -1,7 +1,13 @@
-from sentence_transformers import SentenceTransformer
+from functools import lru_cache
 
-model = SentenceTransformer("all-MiniLM-L6-v2")
 
-def embed(chunks_list) -> list:
-    vector = model.encode(chunks_list) # vector -  numpy array of (n,384) size
-    return vector
+@lru_cache(maxsize=1)
+def get_model():
+    # Loaded on first use, once per process: the import and the weights are both heavy.
+    from sentence_transformers import SentenceTransformer
+    return SentenceTransformer("all-MiniLM-L6-v2")
+
+
+def embed(chunks_list):
+    """Returns a float32 numpy array of shape (n, 384)."""
+    return get_model().encode(chunks_list)

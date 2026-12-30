@@ -1,5 +1,5 @@
 import os
-from pipeline import process_document, process_question
+from pipeline import AnswerUnavailable, process_document, process_question
 from speak import speak
 from memory import add_feedback, add_history
 from memory import get_history, get_feedback
@@ -48,7 +48,11 @@ def main():
                 l = q + "  :  " + r
                 history.append(l)
 
-            llm_ans = process_question(user_ques, faiss_indices , chunks_list, history, feedback)
+            try:
+                llm_ans = process_question(user_ques, faiss_indices, chunks_list, history, get_feedback())
+            except AnswerUnavailable:
+                print("The AI service is busy. Please try again in a minute.")
+                continue
             print(f"Response : {llm_ans}")
 
             spk = input("Do you want to read aloud the last response? (y/n) : ").lower()

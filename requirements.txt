@@ -1,15 +1,18 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch==2.12.0+cpu
-flask
-faiss-cpu
 sentence-transformers
+faiss-cpu
+flask
+flask-limiter
+gunicorn
+sqlalchemy>=2.0
+psycopg[binary]
+werkzeug
+python-dotenv
 groq
 tavily-python
 gTTS
 pymupdf
 python-docx
 python-pptx
-werkzeug
-python-dotenv
-pygame
 xlsxwriter

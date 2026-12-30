@@ -1,140 +1,201 @@
+"""All database access lives here.
+
+Works on PostgreSQL (production, set DATABASE_URL) and SQLite (local default).
+Every function that touches a chat takes user_id and filters by it, so one user
+can never read or change another user's data.
+"""
 import os
-import sqlite3
+from functools import lru_cache
+
+import numpy as np
+from sqlalchemy import (Column, ForeignKey, Index, Integer, LargeBinary, MetaData, String,
+                        Table, Text, UniqueConstraint, create_engine, event, func, select)
+from sqlalchemy.exc import IntegrityError
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "..", "database", "docdetective.db")
+DEFAULT_URL = "sqlite:///" + os.path.join(BASE_DIR, "..", "database", "docdetective.db")
+
+metadata = MetaData()
+
+users = Table("users", metadata,
+    Column("user_id", Integer, primary_key=True),
+    Column("username", String(80), nullable=False, unique=True),
+    Column("password", Text, nullable=False))  # a hash, never the plain password
+
+sessions = Table("sessions", metadata,
+    Column("session_id", Integer, primary_key=True),
+    Column("user_id", ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("session_name", Text))
+
+history = Table("history", metadata,
+    Column("history_id", Integer, primary_key=True),
+    Column("user_id", ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False),
+    Column("session_id", ForeignKey("sessions.session_id", ondelete="CASCADE"), nullable=False),
+    Column("question", Text, nullable=False),
+    Column("answer", Text, nullable=False),
+    Column("feedback", Text),
+    Index("ix_history_session", "session_id", "history_id"))
+
+# status: processing -> ready | failed
+documents = Table("documents", metadata,
+    Column("document_id", Integer, primary_key=True),
+    Column("session_id", ForeignKey("sessions.session_id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("filename", Text, nullable=False),
+    Column("status", String(20), nullable=False),
+    Column("error", Text))
+
+# The embedding is stored next to its text, so the FAISS index can always be rebuilt.
+chunks = Table("chunks", metadata,
+    Column("chunk_id", Integer, primary_key=True),
+    Column("document_id", ForeignKey("documents.document_id", ondelete="CASCADE"), nullable=False),
+    Column("position", Integer, nullable=False),
+    Column("content", Text, nullable=False),
+    Column("embedding", LargeBinary, nullable=False),
+    UniqueConstraint("document_id", "position"))
+
+
+@lru_cache(maxsize=1)
+def engine():
+    url = os.getenv("DATABASE_URL") or DEFAULT_URL
+    # Hosts hand out postgres:// or postgresql://; SQLAlchemy needs the driver name too.
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            url = "postgresql+psycopg://" + url[len(prefix):]
+    eng = create_engine(url, pool_pre_ping=True)
+    if eng.dialect.name == "sqlite":
+        @event.listens_for(eng, "connect")
+        def _enforce_foreign_keys(connection, _record):
+            connection.execute("PRAGMA foreign_keys=ON")
+    return eng
+
 
 def create_tables():
-    #creates users and history tables
-    connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
+    metadata.create_all(engine())
 
-    cursor.execute("""CREATE TABLE IF NOT EXISTS users (
-                            user_id INTEGER PRIMARY KEY AUTOINCREMENT, 
-                            username TEXT NOT NULL UNIQUE,
-                            password TEXT NOT NULL)
-                   """)
-    
-    cursor.execute("""CREATE TABLE IF NOT EXISTS sessions (
-                            user_id INTEGER NOT NULL, 
-                            session_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                            session_name TEXT,
-                            FOREIGN KEY(user_id) references users(user_id))
-                   """)
-    
-    cursor.execute("""CREATE TABLE IF NOT EXISTS history (
-                            history_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                            user_id INTEGER NOT NULL, 
-                            session_id INTEGER NOT NULL,
-                            question TEXT NOT NULL,
-                            answer TEXT NOT NULL,
-                            feedback TEXT,
-                            FOREIGN KEY(user_id) references users(user_id)
-                            FOREIGN KEY(session_id) references sessions(session_id) )
-                   """)
-    
-    connection.commit()
-    connection.close()
 
-def add_user(username, password):
-    #adds new user to database
-    connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
+# ---------- users ----------
+def add_user(username, password_hash):
+    """Returns the new user_id, or None if the username is taken.
 
-    cursor.execute("INSERT INTO users (username,password) VALUES (? , ?)" ,
-                    (username, password))
+    Relies on the UNIQUE constraint instead of checking first, so two people
+    signing up with the same name at the same moment cannot both succeed.
+    """
+    try:
+        with engine().begin() as db:
+            result = db.execute(users.insert().values(username=username, password=password_hash))
+            return result.inserted_primary_key[0]
+    except IntegrityError:
+        return None
 
-    connection.commit()
-    connection.close()
 
 def get_user(username):
-    #gets existing user details from database
-    connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
+    with engine().connect() as db:
+        return db.execute(select(users.c.user_id, users.c.username, users.c.password)
+                          .where(users.c.username == username)).first()
 
-    cursor.execute("SELECT user_id, username, password FROM users WHERE username = ?" ,
-                    (username,))
-    result = cursor.fetchone() #returns only first row as a tuple, works because username is unique
-    
-    connection.close()
 
-    return result
+# ---------- chat sessions ----------
+def add_session(user_id):
+    with engine().begin() as db:
+        return db.execute(sessions.insert().values(user_id=user_id)).inserted_primary_key[0]
 
-def add_history(user_id, session_id , question, answer):
-    #adds one set of ques-ans to database
-    connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
 
-    cursor.execute("INSERT INTO history (user_id, session_id, question, answer) VALUES (?, ?, ?, ?)" , 
-                    (user_id, session_id , question, answer))
+def owns_session(user_id, session_id):
+    with engine().connect() as db:
+        return db.execute(select(sessions.c.session_id).where(
+            sessions.c.session_id == session_id, sessions.c.user_id == user_id)).first() is not None
 
-    connection.commit()
-    rowid = cursor.lastrowid #history_id
-    connection.close()
-    
-    return rowid
 
 def get_session_ids(user_id):
-    #gets existing user sessions from database
-    connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
-
-    cursor.execute("SELECT session_id, session_name FROM sessions WHERE user_id = ?" ,
-                    (user_id,))
-    result = cursor.fetchall() #returns list of tuples of all session ids
-    
-    connection.close()
-
-    return result
-
-def get_session_history(user_id,session_id):
-    #gets particular session history from database
-    connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
-
-    cursor.execute("SELECT question, answer, feedback FROM history WHERE user_id = ? AND session_id = ? ORDER BY history_id" ,
-                    (user_id, session_id))
-    result = cursor.fetchall() #returns list of tuples of all session rows
-    
-    connection.close()
-
-    return result
-
-def add_feedback(feedback,rowid):
-    #adds one set feedback to database
-    connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
-
-    cursor.execute("UPDATE history SET feedback = ? WHERE history_id = ?" , 
-                    (feedback,rowid))
-
-    connection.commit()
-    connection.close()
-
-def add_session(user_id):
-    #adds one set feedback to database
-    connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
-
-    cursor.execute("INSERT INTO sessions (user_id) VALUES (?)" ,
-                    (user_id,))
-
-    connection.commit()
-    rowid = cursor.lastrowid #session_id as lastrowid returns primary key
-    connection.close()
-
-    return rowid
-
-def update_session_name(session_id, session_name):
-    #updates/adds session name to database
-    connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
-
-    cursor.execute("UPDATE sessions SET session_name = ? WHERE session_id = ?" , 
-                    (session_name,session_id))
-
-    connection.commit()
-    connection.close()
+    """Newest first. Chats with no messages and no documents are hidden."""
+    has_history = select(history.c.history_id).where(history.c.session_id == sessions.c.session_id).exists()
+    has_document = select(documents.c.document_id).where(documents.c.session_id == sessions.c.session_id).exists()
+    with engine().connect() as db:
+        return db.execute(select(sessions.c.session_id, sessions.c.session_name)
+                          .where(sessions.c.user_id == user_id, has_history | has_document)
+                          .order_by(sessions.c.session_id.desc())).all()
 
 
-  
+def update_session_name(user_id, session_id, session_name):
+    with engine().begin() as db:
+        result = db.execute(sessions.update().where(
+            sessions.c.session_id == session_id, sessions.c.user_id == user_id)
+            .values(session_name=session_name))
+        return result.rowcount == 1
+
+
+# ---------- questions and answers ----------
+def add_history(user_id, session_id, question, answer):
+    with engine().begin() as db:
+        return db.execute(history.insert().values(user_id=user_id, session_id=session_id,
+                                                  question=question, answer=answer)).inserted_primary_key[0]
+
+
+def get_session_history(user_id, session_id):
+    with engine().connect() as db:
+        return db.execute(select(history.c.question, history.c.answer, history.c.feedback)
+                          .where(history.c.user_id == user_id, history.c.session_id == session_id)
+                          .order_by(history.c.history_id)).all()
+
+
+def add_feedback(user_id, history_id, feedback):
+    with engine().begin() as db:
+        result = db.execute(history.update().where(
+            history.c.history_id == history_id, history.c.user_id == user_id).values(feedback=feedback))
+        return result.rowcount == 1
+
+
+# ---------- documents and their chunks ----------
+def add_document(session_id, filename):
+    with engine().begin() as db:
+        return db.execute(documents.insert().values(
+            session_id=session_id, filename=filename, status="processing")).inserted_primary_key[0]
+
+
+def count_documents(session_id):
+    with engine().connect() as db:
+        return db.execute(select(func.count()).select_from(documents)
+                          .where(documents.c.session_id == session_id)).scalar_one()
+
+
+def get_documents(session_id):
+    with engine().connect() as db:
+        return db.execute(select(documents.c.document_id, documents.c.filename, documents.c.status, documents.c.error)
+                          .where(documents.c.session_id == session_id)
+                          .order_by(documents.c.document_id)).all()
+
+
+def save_chunks(document_id, texts, vectors):
+    """Saves every chunk and marks the document ready in ONE transaction:
+    either all of it is stored, or none of it is."""
+    vectors = np.asarray(vectors, dtype="float32")
+    rows = [{"document_id": document_id, "position": i, "content": text, "embedding": vectors[i].tobytes()}
+            for i, text in enumerate(texts)]
+    with engine().begin() as db:
+        db.execute(chunks.insert(), rows)
+        db.execute(documents.update().where(documents.c.document_id == document_id).values(status="ready"))
+
+
+def fail_document(document_id, error):
+    with engine().begin() as db:
+        db.execute(documents.update().where(documents.c.document_id == document_id)
+                   .values(status="failed", error=error))
+
+
+def fail_interrupted_documents():
+    """Called at startup: anything still 'processing' was cut off by a restart."""
+    with engine().begin() as db:
+        db.execute(documents.update().where(documents.c.status == "processing")
+                   .values(status="failed", error="Processing was interrupted. Please upload the file again."))
+
+
+def load_chunks(session_id):
+    """Returns (list of texts, (n, dim) float32 array) for all ready documents in a chat."""
+    with engine().connect() as db:
+        rows = db.execute(select(chunks.c.content, chunks.c.embedding)
+                          .join(documents, documents.c.document_id == chunks.c.document_id)
+                          .where(documents.c.session_id == session_id, documents.c.status == "ready")
+                          .order_by(documents.c.document_id, chunks.c.position)).all()
+    if not rows:
+        return [], None
+    return [r.content for r in rows], np.vstack([np.frombuffer(r.embedding, dtype="float32") for r in rows])
