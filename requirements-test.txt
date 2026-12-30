@@ -1,0 +1,15 @@
+# Everything the tests need. No torch: the embedding model is replaced by a small fake.
+pytest
+numpy
+faiss-cpu
+flask
+flask-limiter
+sqlalchemy>=2.0
+psycopg[binary]
+python-dotenv
+groq
+tavily-python
+gTTS
+pymupdf
+python-docx
+python-pptx
