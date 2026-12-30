@@ -12,6 +12,19 @@ function make(tag, className, text){
     return node
 }
 
+// An answer with **bold** and maths. Line breaks come from CSS. Built from text nodes, so it is XSS-safe.
+function answerBubble(text){
+    const bubble = make("div", "ans-bubble")
+    text.split(/\*\*(.+?)\*\*/).forEach((part, i) => bubble.append(i % 2 ? make("strong", "", part) : part))
+    if (window.renderMathInElement){   // KaTeX; if it did not load, the plain text still shows
+        renderMathInElement(bubble, {throwOnError: false, delimiters: [
+            {left: "\\[", right: "\\]", display: true},
+            {left: "$$", right: "$$", display: true},
+            {left: "\\(", right: "\\)", display: false}]})
+    }
+    return bubble
+}
+
 function toast(message){
     const box = make("div", "rejected_toast", message)
     document.body.appendChild(box)
@@ -108,7 +121,7 @@ async function openSession(sessionId, name){
             const names = documents.filter(d => d.history_id === row[3]).map(d => d.filename)
             if (names.length) el("chat-window").appendChild(make("div", "filenames-bubble", names.join(" , ")))
             el("chat-window").appendChild(make("div", "ques-bubble", row[0]))
-            el("chat-window").appendChild(make("div", "ans-bubble", row[1]))
+            el("chat-window").appendChild(answerBubble(row[1]))
         })
         showChat()
         clearChips()
@@ -167,7 +180,7 @@ async function handleSend(){
         const sessionId = await ensureSession()
         const data = await api("/ask", {session_id: sessionId, ques: question})
         loading.remove()
-        el("chat-window").appendChild(make("div", "ans-bubble", data.answer))
+        el("chat-window").appendChild(answerBubble(data.answer))
         if (data.session_name !== null){
             el("session-title").textContent = data.session_name
             loadsessions()

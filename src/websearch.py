@@ -14,4 +14,4 @@ def client():
 
 def webresult(ques_str) -> str:
     response = client().search(ques_str)
-    return "\n".join(r["content"] for r in response["results"])
+    return "\n".join(f"{r['url']}\n{r['content']}\n" for r in response["results"])

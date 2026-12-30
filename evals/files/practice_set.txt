@@ -1,0 +1,24 @@
+Basic General Relativity
+Question set
+
+1. Lorentz transformations and causality
+[10 marks]
+Two events have spacetime coordinates (0, 0) and (4, 3) in units where c = 1.
+(a) Find the invariant interval between them. [4]
+(b) Calculate their time separation in a frame moving at 0.6c. [6]
+
+2. Coordinate transformation of a metric
+[10 marks]
+In the flat plane, use polar coordinates x = r cos(phi), y = r sin(phi).
+(a) Derive the metric in polar coordinates and its inverse. [5]
+(b) Find the polar components of the vector field d/dx and check its length. [5]
+
+3. Curvature of a sphere
+[10 marks]
+(a) Write the metric of a sphere of radius R. [3]
+(b) Show that its Gaussian curvature is 1/R^2. [7]
+
+4. Geodesics in polar coordinates
+[10 marks]
+(a) Derive the two geodesic equations of the flat plane. [5]
+(b) Show that the solutions are straight lines. [5]

@@ -630,7 +630,14 @@ html, body {
     font-size: 0.88rem;
     line-height: 1.7;
     word-break: break-word;
+    white-space: pre-wrap;
     position: relative;
+}
+
+.ans-bubble .katex-display {
+    margin: 0.4em 0;
+    overflow-x: auto;
+    overflow-y: hidden;
 }
 
 .past-ques-bubble, .past_ques-bubble,

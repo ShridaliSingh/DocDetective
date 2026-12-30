@@ -1,0 +1,6 @@
+CS G527 Cloud Computing. Course handout, first semester.
+1. Scope: virtual machines, containers and storage.
+2. Text book: Cloud Computing, Theory and Practice.
+3. Evaluation:
+Mid-term exam, 1.5 hours, 30%, 11.10.2023, closed book.
+Comprehensive exam, 3 hours, 30%, 12.12.2023 AN, closed book.

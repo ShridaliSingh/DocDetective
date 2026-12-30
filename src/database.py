@@ -222,12 +222,13 @@ def fail_interrupted_documents():
 
 
 def load_chunks(session_id):
-    """Returns (list of texts, (n, dim) float32 array) for all ready documents in a chat."""
+    """Returns (list of texts, (n, dim) float32 array) for all ready documents in a chat.
+    Each text starts with its file name, so the LLM knows which file it is reading."""
     with engine().connect() as db:
-        rows = db.execute(select(chunks.c.content, chunks.c.embedding)
+        rows = db.execute(select(documents.c.filename, chunks.c.content, chunks.c.embedding)
                           .join(documents, documents.c.document_id == chunks.c.document_id)
                           .where(documents.c.session_id == session_id, documents.c.status == "ready")
                           .order_by(documents.c.document_id, chunks.c.position)).all()
     if not rows:
         return [], None
-    return [r.content for r in rows], np.vstack([np.frombuffer(r.embedding, dtype="float32") for r in rows])
+    return [f"[{r.filename}]\n{r.content}" for r in rows], np.vstack([np.frombuffer(r.embedding, dtype="float32") for r in rows])

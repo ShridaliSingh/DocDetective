@@ -1,0 +1,7 @@
+CS F415 Data Mining. Course handout, second semester.
+1. Scope: classification, clustering and association rules.
+2. Text book: Introduction to Data Mining.
+3. Evaluation:
+Mid-term exam, 1.5 hours, 30%, date as per timetable, closed book.
+Project, 25%, group activity, open book.
+Comprehensive exam, 3 hours, 45%, date as per timetable, closed book.
