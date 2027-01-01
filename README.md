@@ -36,7 +36,7 @@ Browser ──> Flask (gunicorn: 1 process, 8 threads)
 
 
 ## Testing
-**Automatic tests.** 72 tests run on SQLite and PostgreSQL on every push with GitHub Actions. They cover data isolation between users, restarts, bad files, rate limits and failures of outside services. The LLM, web search and embedding model are replaced by fakes, so no API keys are needed.
+**Automatic tests.** 73 tests run on SQLite and PostgreSQL on every push with GitHub Actions. They cover data isolation between users, restarts, bad files, rate limits and failures of outside services. The LLM and web search are replaced by fakes, so no API keys are needed. One test loads the real embedding model.
 ```
 pip install -r requirements-test.txt
 pytest

@@ -37,11 +37,16 @@ class Model:
         return mean / np.linalg.norm(mean)      # scaled to length 1
 
 
+def model_files():
+    """Downloads the model the first time. After that, the files are already on disk."""
+    from huggingface_hub import hf_hub_download
+    return hf_hub_download(REPO, "onnx/model.onnx"), hf_hub_download(REPO, "tokenizer.json")
+
+
 @lru_cache(maxsize=1)
 def get_model():
-    # Loaded on first use, once per process. The files are downloaded once and then kept on disk.
-    from huggingface_hub import hf_hub_download
-    return Model(hf_hub_download(REPO, "onnx/model.onnx"), hf_hub_download(REPO, "tokenizer.json"))
+    # Loaded on first use, once per process.
+    return Model(*model_files())
 
 
 def embed(chunks_list):

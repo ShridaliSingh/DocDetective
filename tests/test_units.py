@@ -1,8 +1,11 @@
+import os
+
 import numpy as np
 import pptx
 import pymupdf
 import pytest
 
+import embedder
 from chunker import chunks
 from extractor import extract
 from retriever import numbered
@@ -75,3 +78,17 @@ def test_a_file_named_in_the_question_comes_first():
 
 def test_number_lookup_does_not_confuse_2_with_12():
     assert numbered("ques 12", SHEET, range(6)) == [5]
+
+
+def test_the_real_embedding_model():
+    """All other tests use a fake model. This one loads the real one, as the server does."""
+    try:
+        files = embedder.model_files()
+    except Exception:
+        if os.getenv("CI"):
+            raise               # GitHub always has internet, so a failed download is a real failure there
+        pytest.skip("no internet to download the model")
+    vectors = embedder.Model(*files).encode(["When is the final exam?", "The last test is on Friday.", "word " * 2000])
+    assert vectors.shape == (3, 384) and vectors.dtype == "float32"
+    assert abs((vectors ** 2).sum(axis=1) - 1).max() < 1e-4
+    assert vectors[0] @ vectors[1] > vectors[0] @ vectors[2]        # similar meaning, closer vectors

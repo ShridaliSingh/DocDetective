@@ -1,15 +1,3 @@
-# Everything the tests need. No torch: the embedding model is replaced by a small fake.
+# The app's own libraries plus pytest, so the tests run on what gets deployed.
+-r requirements.txt
 pytest
-numpy
-faiss-cpu
-flask
-flask-limiter
-sqlalchemy>=2.0
-psycopg[binary]
-python-dotenv
-groq
-tavily-python
-gTTS>=2.5
-pymupdf
-python-docx
-python-pptx
