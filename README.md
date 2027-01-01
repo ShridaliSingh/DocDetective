@@ -67,11 +67,12 @@ SECRET_KEY=a_long_random_string
 
 To make a secret key, run `python -c "import secrets; print(secrets.token_hex(32))"`.
 
-**With Docker**
+**With Docker:** use the ready-made image from [Docker Hub](https://hub.docker.com/r/shridalisingh/docdetective). You only need the `.env` file from step 3.
 ```
-docker build -t docdetective .
-docker run --rm -p 7860:7860 --env-file .env docdetective
+docker run --rm -p 7860:7860 --env-file .env shridalisingh/docdetective
 ```
+To build it yourself, run `docker build -t docdetective .` in the project folder.
+
 Without `DATABASE_URL`, the data is lost when the container is removed.
 
 **In the terminal:** run `pip install -r requirements-terminal.txt`, then `python src/cli.py`.
