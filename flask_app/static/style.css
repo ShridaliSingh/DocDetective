@@ -818,6 +818,32 @@ html, body {
     text-overflow: ellipsis;
 }
 
+/* A file that is still uploading or being read: faded, with a small spinner. */
+#file-chips [data-pending] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#file-chips [data-pending] span {
+    opacity: 0.6;
+}
+
+#file-chips [data-pending]::before {
+    content: "";
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--text-secondary);
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
 .chip-remove {
     background: none;
     border: none;
