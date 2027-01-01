@@ -6,7 +6,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --timeout=1000 -r requirements.txt
 
 # Download the embedding model while building, so a restart does not download it again.
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+COPY src/embedder.py /tmp/
+RUN cd /tmp && python -c "import embedder; embedder.get_model()"
 
 COPY . .
 

@@ -1,6 +1,7 @@
---extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.12.0+cpu
-sentence-transformers
+numpy
+onnxruntime
+tokenizers
+huggingface_hub
 faiss-cpu
 flask
 flask-limiter
@@ -11,7 +12,7 @@ werkzeug
 python-dotenv
 groq
 tavily-python
-gTTS
+gTTS>=2.5
 pymupdf
 python-docx
 python-pptx

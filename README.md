@@ -56,7 +56,7 @@ The same questions guided the fixes, so this shows progress on known problems, n
 You need Python 3.11 and free API keys from [Groq](https://console.groq.com) and [Tavily](https://app.tavily.com).
 
 1. Clone the repo, then create and activate a virtual environment.
-2. Run `pip install -r requirements.txt` (this installs the CPU version of PyTorch).
+2. Run `pip install -r requirements.txt`.
 3. Create a file called `.env` in the project folder:
 ```
 GROQ_API_KEY=your_key
@@ -89,6 +89,7 @@ Without `DATABASE_URL`, the data is lost when the container is removed.
 | Choice | Why | Cost |
 |---|---|---|
 | Save embeddings, not the FAISS index | One source of truth, and no need to run the model again | A short delay on the first question after a restart |
+| ONNX Runtime, not PyTorch, for the embedding model | Same model and weights, but the app fits in a 512 MB server | The code for averaging word vectors is written by hand |
 | Exact search (`IndexFlatL2`) | Always finds the nearest chunks, and is fast for one chat's files | Would be slow with millions of chunks |
 | Background thread, not Celery and Redis | One small server with nothing extra to run | Jobs in progress are lost on a restart, so they are marked as failed |
 | One process, 8 threads | The embedding model is loaded only once | Running more copies would first need shared storage such as Redis |
@@ -102,4 +103,4 @@ Without `DATABASE_URL`, the data is lost when the container is removed.
 
 
 ## Built with
-Python, Flask, SQLAlchemy, PostgreSQL, SQLite, FAISS, sentence-transformers, Groq, Tavily, PyMuPDF, pytest, GitHub Actions, Docker, Render
+Python, Flask, SQLAlchemy, PostgreSQL, SQLite, FAISS, ONNX Runtime, all-MiniLM-L6-v2, Groq, Tavily, PyMuPDF, pytest, GitHub Actions, Docker, Render

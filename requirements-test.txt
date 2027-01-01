@@ -9,7 +9,7 @@ psycopg[binary]
 python-dotenv
 groq
 tavily-python
-gTTS
+gTTS>=2.5
 pymupdf
 python-docx
 python-pptx
