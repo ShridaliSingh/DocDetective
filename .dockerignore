@@ -1,8 +1,21 @@
-.venv
-data/
+# Secrets and private data: must never end up inside the image
 .env
-database/docdetective.db
-uploads/* 
+instance
+database/*.db
+flask_app/uploads/*
+uploads
+data
+
+# Not needed to run the app
+.git
+.github
 .gitignore
-__pycache__
-*.pyc
+.venv
+.pytest_cache
+**/__pycache__
+**/*.pyc
+tests
+evals
+pytest.ini
+requirements-test.txt
+requirements-terminal.txt
