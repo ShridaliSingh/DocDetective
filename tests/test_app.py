@@ -5,6 +5,7 @@ import pytest
 
 import app as web
 import database
+from conftest import User
 import embedder
 import jobs
 import pipeline
@@ -43,6 +44,23 @@ def test_other_users_chats_are_off_limits(alice, bob):
     assert bob.http.post("/update_session_name", json={"session_id": chat, "session_name": "HACKED"}).status_code == 404
     assert bob.http.post("/feedback", json={"history_id": answer_id, "feedback": "bad"}).status_code == 404
     assert alice.http.get("/user-sessions").json[0]["session_name"] == "hello"
+
+
+def test_an_old_login_does_not_open_someone_elses_account():
+    old = User("alice")                             # user 1 in the old database
+    database.metadata.drop_all(database.engine())   # the database is replaced, the cookie is not
+    database.create_tables()
+    assert old.http.get("/check-session").json == {"success": False}
+
+    old = User("alice")
+    database.metadata.drop_all(database.engine())
+    database.create_tables()
+    bob = User("bob")                               # now bob is user 1
+    chat = bob.chat()
+    bob.ask(chat, "my private question")
+    assert old.http.get(f"/session_history/{chat}").status_code == 401
+    assert old.http.post("/new_session", json={}).status_code == 401
+    assert bob.http.get(f"/session_history/{chat}").status_code == 200
 
 
 def test_login_is_required():

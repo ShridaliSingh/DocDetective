@@ -57,10 +57,21 @@ def error(message, status):
     return jsonify({"success": False, "error": message}), status
 
 
+def logged_in():
+    """The login cookie lives in the browser, so it can outlive the account it was made for,
+    for example after the database is replaced. Then its user_id could belong to someone else,
+    so the account is checked on every request."""
+    user = db.get_user(session["username"]) if session.get("user_id") else None
+    if user is None or user.user_id != session["user_id"]:
+        session.clear()
+        return False
+    return True
+
+
 def login_required(view):
     @wraps(view)
     def wrapper(*args, **kwargs):
-        if not session.get("user_id"):
+        if not logged_in():
             return error("Please log in again.", 401)
         return view(*args, **kwargs)
     return wrapper
@@ -143,7 +154,7 @@ def logout():
 
 @app.route("/check-session")
 def check_session():
-    if session.get("user_id"):
+    if logged_in():
         return jsonify({"success": True, "username": session["username"]})
     return jsonify({"success": False})
 
